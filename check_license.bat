@@ -57,9 +57,9 @@ cscript //nologo %windir%\system32\slmgr.vbs /dli > "%WIN_TMP%" 2>&1
 
 findstr /i /c:"License Status" "%WIN_TMP%" >nul 2>&1
 if %errorlevel% neq 0 (
-    echo   [LOI] Khong the doc thong tin Windows License.
+    echo   [LOI] Khong doc thong tin Windows License.
     set "WIN_VERDICT=UNKNOWN"
-    set "WIN_DETAIL=Khong the doc thong tin license"
+    set "WIN_DETAIL=Khong doc thong tin license"
     echo.
     goto :win_done
 )
@@ -99,7 +99,258 @@ echo.
 :: --- A4: Lay chi tiet (slmgr /dlv) ---
 cscript //nologo %windir%\system32\slmgr.vbs /dlv > "%WIN_DLV%" 2>&1
 
-:: --- A5: Xac dinh kenh kich hoat ---
+:: ---------------------------------------------------------
+:: A5: KIEM TRA FILE HE THONG BI PATCH (CRITICAL!)
+:: Phat hien HWID, Ohook, KMS38, va cac patch-based crack
+:: ---------------------------------------------------------
+echo   --- Kiem tra file he thong bi sua doi ---
+
+:: Kiem tra digital signature cua spp.dll bang PowerShell
+powershell -ExecutionPolicy Bypass -Command "$sig = Get-AuthenticodeSignature '%windir%\System32\spp.dll'; if ($sig.Status -ne 'Valid') { exit 1 } else { exit 0 }" 2>nul
+if !errorlevel! neq 0 (
+    echo   [!!!] spp.dll bi sua doi - DA PATCH!
+    echo       Day la dau hieu cua HWID / Ohook activator.
+    set /a CRACK_COUNT+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Windows:spp.dll-patched"
+    set "WIN_VERDICT=CRACK"
+    set "WIN_DETAIL=spp.dll bi patch - HWID/Ohook crack"
+    set "SPP_TAMPERED=1"
+) else (
+    echo   [V] spp.dll co digital signature hop le.
+)
+echo.
+
+:: Kiem tra slc.dll (Office Ohook)
+if exist "%ProgramFiles%\Microsoft Office\root\vfs\ProgramFilesCommonX64\Microsoft Shared\OFFICE16\slc.dll" (
+    powershell -ExecutionPolicy Bypass -Command "$sig = Get-AuthenticodeSignature '%ProgramFiles%\Microsoft Office\root\vfs\ProgramFilesCommonX64\Microsoft Shared\OFFICE16\slc.dll'; if ($sig.Status -ne 'Valid') { exit 1 } else { exit 0 }" 2>nul
+    if !errorlevel! neq 0 (
+        echo   [!!!] slc.dll cua Office bi sua doi - OHOOK!
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Office:slc.dll-patched"
+        set "OFF_VERDICT=CRACK"
+        set "OFF_DETAIL=Ohook - slc.dll bi patch"
+    ) else (
+        echo   [V] slc.dll co digital signature hop le.
+    )
+)
+
+if exist "%ProgramFiles(x86)%\Microsoft Office\root\vfs\ProgramFilesCommonX86\Microsoft Shared\OFFICE16\slc.dll" (
+    powershell -ExecutionPolicy Bypass -Command "$sig = Get-AuthenticodeSignature '%ProgramFiles(x86)%\Microsoft Office\root\vfs\ProgramFilesCommonX86\Microsoft Shared\OFFICE16\slc.dll'; if ($sig.Status -ne 'Valid') { exit 1 } else { exit 0 }" 2>nul
+    if !errorlevel! neq 0 (
+        echo   [!!!] slc.dll ^(x86^) bi sua doi - OHOOK!
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Office:slc.dll-x86-patched"
+        set "OFF_VERDICT=CRACK"
+        set "OFF_DETAIL=Ohook - slc.dll (x86) bi patch"
+    )
+)
+
+:: ---------------------------------------------------------
+:: A6: KIEM TRA KMS38 (KICH HOAT DEN 2038)
+:: ---------------------------------------------------------
+echo   --- Kiem tra KMS38 (kich hoat den 2038) ---
+
+:: Kiem tra Expiration date trong /dlv
+findstr /i /c:"2038" "%WIN_DLV%" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Phat hien KMS38 - kich hoat den nam 2038!
+    echo       Day la crack KMS38, khong phai ban quyen chinh hang.
+    set /a CRACK_COUNT+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Windows:KMS38"
+    set "WIN_VERDICT=CRACK"
+    set "WIN_DETAIL=KMS38 - kich hoat den 2038 - CRACK"
+    echo.
+    goto :win_done
+) else (
+    echo   [V] Khong phat hien KMS38.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A7: KIEM TRA REGISTRY CRACK ARTIFACTS
+:: ---------------------------------------------------------
+echo   --- Kiem tra Registry crack artifacts ---
+
+:: Check SkipRearm = 1
+reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform" /v "SkipRearm" 2>nul | findstr /i /c:"0x1" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!] Phat hien SkipRearm = 1 - activator da chay.
+    set "WIN_VERDICT=CRACK"
+    set "WIN_DETAIL=Registry SkipRearm = 1 - crack artifact"
+)
+
+:: Check BackupProductKeyDefault (key KMS client pho bien)
+reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform" /v "BackupProductKeyDefault" 2>nul | findstr /i /c:"DPK2" /c:"W269N" /c:"MH37W" /c:"TX9XD" /c:"WGGHN" /c:"2N7WT" /c:"NPPR9" /c:"N2434" /c:"X4BQJ" /c:"NKPMK" /c:"F8VX6" /c:"XN9VS" /c:"NF32V" /c:"48T8N" /c:"NG9F6" /c:"GGJM" /c:"CKYN" /c:"PHX9Q" /c:"NK5XP" /c:"8Q8P4" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Phat hien key KMS client trong BackupProductKeyDefault - CRACK!
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:KMS-key-in-registry"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=Key KMS client trong registry - CRACK"
+    )
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8: KIEM TRA EVENT LOG KMS LOCALHOST
+:: ---------------------------------------------------------
+echo   --- Kiem tra Event Log KMS activation ---
+
+powershell -ExecutionPolicy Bypass -Command "try { $events = Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Microsoft-Windows-Security-SPP';ID=12288} -MaxEvents 10 -ErrorAction Stop 2>$null; if ($events) { foreach ($e in $events) { if ($e.Message -match '127\.0\.0\.1|localhost|0\.0\.0\.0') { exit 1 } } }; exit 0 } catch { exit 0 }" 2>nul
+if !errorlevel! neq 0 (
+    echo   [!!!] Event Log cho thay KMS activation tu localhost/loopback - CRACK!
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:KMS-localhost-eventlog"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=Event Log KMS localhost - CRACK"
+    )
+) else (
+    echo   [V] Khong tim thay Event Log KMS localhost.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8b: KIEM TRA HOSTS FILE REDIRECT KMS
+:: ---------------------------------------------------------
+echo   --- Kiem tra Hosts file redirect KMS ---
+
+findstr /i /c:"kms" /c:"vlmcs" "%windir%\System32\drivers\etc\hosts" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Hosts file chua entry lien quan KMS!
+    findstr /i /c:"kms" /c:"vlmcs" "%windir%\System32\drivers\etc\hosts" 2>nul
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:Hosts-KMS"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=Hosts file co entry KMS - CRACK"
+    )
+) else (
+    echo   [V] Hosts file khong co entry KMS.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8c: KIEM TRA WINDOWS SERVICES KMS
+:: ---------------------------------------------------------
+echo   --- Kiem tra Windows Services KMS ---
+
+set "SVC_KMS_FOUND=0"
+sc query state= all 2>nul | findstr /i /c:"KMSEmulator" /c:"vlmcsd" /c:"KMService" /c:"SppExtComObj" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Tim thay Windows Service lien quan KMS!
+    sc query state= all 2>nul | findstr /i /c:"KMSEmulator" /c:"vlmcsd" /c:"KMService" /c:"SppExtComObj"
+    set "SVC_KMS_FOUND=1"
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:KMS-Service"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=KMS emulator service - CRACK"
+    )
+) else (
+    echo   [V] Khong tim thay service KMS bat thuong.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8d: KIEM TRA PORT 1688 (KMS)
+:: ---------------------------------------------------------
+echo   --- Kiem tra port 1688 (KMS emulator) ---
+
+netstat -an 2>nul | findstr /c:":1688 " | findstr /i "LISTENING" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Port 1688 dang LISTENING - KMS emulator dang chay!
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:Port1688"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=Port 1688 listening - KMS emulator"
+    )
+) else (
+    echo   [V] Port 1688 khong hoat dong.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8e: KIEM TRA TSFORGE / ZEROCOOL (SPP STORE)
+:: ---------------------------------------------------------
+echo   --- Kiem tra TSforge / ZeroCool (SPP token store) ---
+
+powershell -ExecutionPolicy Bypass -Command "try { $store = '%SystemRoot%\System32\spp\store\2.0\data.dat'; if (-not (Test-Path $store)) { exit 0 }; $sd = (Get-Item $store).LastWriteTime; $id = (Get-CimInstance Win32_OperatingSystem).InstallDate; $d = ($sd - $id).TotalDays; if ($d -gt 7 -and $sd -gt (Get-Date).AddDays(-180)) { exit 1 }; exit 0 } catch { exit 0 }" 2>nul
+if !errorlevel! neq 0 (
+    echo   [!!!] SPP token store ^(data.dat^) bi sua doi bat thuong!
+    echo        Day la dau hieu cua TSforge / ZeroCool activator.
+    echo        Crack nay ghi truc tiep vao SPP store, khong can patch DLL.
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:TSforge-SPP"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=TSforge - SPP token store bi sua doi"
+    )
+) else (
+    echo   [V] SPP token store khong bi sua doi bat thuong.
+)
+echo.
+
+:: ---------------------------------------------------------
+:: A8f: KIEM TRA HWID ARTIFACTS
+:: ---------------------------------------------------------
+echo   --- Kiem tra HWID activation artifacts ---
+
+set "HWID_FOUND=0"
+
+:: Check Prefetch for gatherosstate.exe
+dir /b "%windir%\Prefetch\GATHEROSSTATE.EXE-*.pf" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!] Tim thay Prefetch cua GatherOsState.exe!
+    echo       GatherOsState.exe thuong duoc dung boi HWID activator.
+    set "HWID_FOUND=1"
+)
+
+:: Check GenuineTicket.xml remnants
+if exist "%ProgramData%\Microsoft\Windows\ClipSVC\GenuineTicket\GenuineTicket.xml" (
+    echo   [!!!] Tim thay GenuineTicket.xml trong ClipSVC!
+    echo        File nay la artifact cua HWID activation.
+    set "HWID_FOUND=1"
+)
+
+:: Check gatherosstate.exe o vi tri bat thuong
+if exist "%temp%\gatherosstate.exe" (
+    echo   [!!!] Tim thay gatherosstate.exe trong TEMP!
+    set "HWID_FOUND=1"
+)
+if exist "%USERPROFILE%\Downloads\gatherosstate.exe" (
+    echo   [!!!] Tim thay gatherosstate.exe trong Downloads!
+    set "HWID_FOUND=1"
+)
+if exist "%USERPROFILE%\Desktop\gatherosstate.exe" (
+    echo   [!!!] Tim thay gatherosstate.exe tren Desktop!
+    set "HWID_FOUND=1"
+)
+
+if "!HWID_FOUND!"=="1" (
+    echo        HWID activator tao Digital License gia.
+    echo        Can xac minh tai: https://account.microsoft.com/services
+    if not "!WIN_VERDICT!"=="CRACK" (
+        set /a CRACK_COUNT+=1
+        set "CRACK_DETAILS=!CRACK_DETAILS! Windows:HWID-artifacts"
+        set "WIN_VERDICT=CRACK"
+        set "WIN_DETAIL=HWID artifacts - Digital License gia"
+    )
+) else (
+    echo   [V] Khong tim thay HWID artifacts.
+)
+echo.
+
+:: Neu da xac dinh CRACK, bo qua phan tiep
+if "!WIN_VERDICT!"=="CRACK" (
+    echo.
+    echo   [KET QUA] Windows KHONG CHINH HANG - da xac dinh crack.
+    goto :win_done
+)
+
+:: --- A9: Xac dinh kenh kich hoat ---
 echo   --- Danh gia kenh kich hoat ---
 
 :: Check GVLK (Generic Volume License Key) - dau hieu KMS
@@ -126,10 +377,20 @@ if !errorlevel! equ 0 (
 findstr /i /c:"RETAIL channel" "%WIN_TMP%" >nul 2>&1
 if !errorlevel! equ 0 (
     if "!WIN_PERMANENT!"=="1" (
-        echo   [V] Ban quyen RETAIL [chinh hang] - VINH VIEN.
-        set /a GENUINE_COUNT+=1
-        set "WIN_VERDICT=GENUINE"
-        set "WIN_DETAIL=RETAIL chinh hang - kich hoat vinh vien"
+        :: Check xem co phai Digital License hay Retail key thuong
+        findstr /i /c:"Digital License" "%WIN_TMP%" >nul 2>&1
+        if !errorlevel! equ 0 (
+            echo   [!] Digital License RETAIL - can nghi ngo ^(HWID fake^).
+            echo       Can xac minh online tai: https://account.microsoft.com/services
+            set /a UNKNOWN_COUNT+=1
+            set "WIN_VERDICT=UNKNOWN"
+            set "WIN_DETAIL=Digital License RETAIL - can nghi ngo HWID"
+        ) else (
+            echo   [V] Ban quyen RETAIL [chinh hang] - VINH VIEN.
+            set /a GENUINE_COUNT+=1
+            set "WIN_VERDICT=GENUINE"
+            set "WIN_DETAIL=RETAIL chinh hang - kich hoat vinh vien"
+        )
     ) else (
         echo   [?] Kenh RETAIL nhung khong vinh vien - bat thuong.
         set /a UNKNOWN_COUNT+=1
@@ -141,7 +402,7 @@ if !errorlevel! equ 0 (
 )
 
 :: Check OEM
-findstr /i "OEM" "%WIN_TMP%" >nul 2>&1
+findstr /i /c:"OEM" "%WIN_TMP%" >nul 2>&1
 if !errorlevel! equ 0 (
     if "!WIN_PERMANENT!"=="1" (
         echo   [V] Ban quyen OEM [tich hop san may] - VINH VIEN.
@@ -159,7 +420,7 @@ if !errorlevel! equ 0 (
 )
 
 :: Check MAK
-findstr /i "VOLUME_MAK" "%WIN_TMP%" >nul 2>&1
+findstr /i /c:"VOLUME_MAK" "%WIN_TMP%" >nul 2>&1
 if !errorlevel! equ 0 (
     echo   [~] Ban quyen MAK [key doanh nghiep].
     set /a GENUINE_COUNT+=1
@@ -176,7 +437,7 @@ set "WIN_DETAIL=Da kich hoat nhung khong xac dinh kenh"
 echo.
 goto :win_done
 
-:: --- A6: Phan tich chi tiet KMS ---
+:: --- A10: Phan tich chi tiet KMS ---
 :win_kms_detail
 echo   --- Phan tich KMS server ---
 
@@ -205,7 +466,7 @@ if !errorlevel! equ 0 (
     goto :win_done
 )
 
-:: Check private IP ranges (RFC 1918)
+:: Check private IP ranges (RFC1918)
 :: 192.168.x.x
 findstr /i /c:"192.168." "%WIN_DLV%" >nul 2>&1
 if !errorlevel! equ 0 (
@@ -261,10 +522,6 @@ if "!WIN_PERMANENT!"=="0" (
 echo.
 
 :win_done
-:: Don dep file tam Windows
-del "%WIN_TMP%" 2>nul
-del "%WIN_DLV%" 2>nul
-del "%WIN_XPR%" 2>nul
 
 :: ==========================================================
 :: PHAN B: KIEM TRA OFFICE
@@ -344,6 +601,13 @@ if %errorlevel% neq 0 (
     set "OFF_VERDICT=CRACK"
     set "OFF_DETAIL=Chua duoc kich hoat"
     echo.
+    goto :office_done
+)
+
+:: Neu Office da duoc xac dinh crack qua slc.dll check, bo qua tiep
+if "!OFF_VERDICT!"=="CRACK" (
+    echo.
+    echo   [KET QUA] Office KHONG CHINH HANG - da xac dinh crack.
     goto :office_done
 )
 
@@ -520,7 +784,7 @@ if !errorlevel! equ 0 (
 )
 
 :: Check MAK (Volume License - chi hop le trong doanh nghiep)
-findstr /i "VOLUME_MAK" "%OFF_TMP%" >nul 2>&1
+findstr /i /c:"VOLUME_MAK" "%OFF_TMP%" >nul 2>&1
 if !errorlevel! equ 0 (
     echo   [!] Kenh kich hoat: MAK [Volume License - doanh nghiep].
     echo       Tren may CA NHAN: day la key doanh nghiep, KHONG HOP LE.
@@ -546,7 +810,7 @@ set "OFF_DETAIL=Khong xac dinh kenh - khong thuoc ban quyen da biet"
 echo.
 
 :office_done
-del "%OFF_TMP%" 2>nul
+
 
 :: ==========================================================
 :: PHAN C: PHAT HIEN CONG CU CRACK
@@ -638,6 +902,14 @@ if exist "%ProgramFiles%\Activation-Renewal" (
     echo   [!!!] Tim thay thu muc: "%ProgramFiles%\Activation-Renewal"
     set "DIR_FOUND=1"
 )
+if exist "%ProgramFiles%\MAS" (
+    echo   [!!!] Tim thay thu muc: "%ProgramFiles%\MAS"
+    set "DIR_FOUND=1"
+)
+if exist "%ProgramFiles(x86)%\MAS" (
+    echo   [!!!] Tim thay thu muc: "%ProgramFiles(x86)%\MAS"
+    set "DIR_FOUND=1"
+)
 
 if "!DIR_FOUND!"=="1" (
     echo        Cac thu muc nay thuong thuoc cong cu crack.
@@ -657,6 +929,84 @@ if exist "%windir%\System32\SppExtComObjPatcher.exe" (
     set "CRACK_DETAILS=!CRACK_DETAILS! Tool:SppPatcher"
 ) else (
     echo   [V] Khong tim thay patcher executable.
+)
+echo.
+
+:: --- C5: Kiem tra file ohook crack (CLI_Activation.bat) ---
+if exist "%ProgramFiles%\MAS\_CLU\CLI_Activation.bat" (
+    echo   [!!!] Tim thay CLI_Activation.bat cua MAS Ohook!
+    set /a TOOL_FOUND+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Tool:MAS-Ohook-CLI"
+)
+if exist "%ProgramFiles(x86)%\MAS\_CLU\CLI_Activation.bat" (
+    echo   [!!!] Tim thay CLI_Activation.bat ^(x86^) cua MAS Ohook!
+    set /a TOOL_FOUND+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Tool:MAS-Ohook-CLI-x86"
+)
+
+:: --- C6: Kiem tra Windows Defender Exclusions ---
+echo   --- Kiem tra Windows Defender Exclusions ---
+
+powershell -ExecutionPolicy Bypass -Command "try { $p = (Get-MpPreference -EA Stop).ExclusionPath; if ($p) { foreach ($x in $p) { if ($x -match 'KMS|MAS|Activation|crack|vlmcsd|AutoKMS|KMSpico|AAct') { exit 1 } } }; exit 0 } catch { exit 0 }" 2>nul
+if !errorlevel! neq 0 (
+    echo   [!!!] Defender Exclusion chua duong dan lien quan crack!
+    set /a TOOL_FOUND+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Tool:Defender-Exclusion"
+) else (
+    echo   [V] Defender Exclusions khong co gi bat thuong.
+)
+echo.
+
+:: --- C7: Kiem tra Prefetch activator ---
+echo   --- Kiem tra Prefetch activator ---
+
+set "PF_FOUND=0"
+for %%p in (
+    "KMSPICO"
+    "KMSAUTO"
+    "VLMCSD"
+    "VLMCS-"
+    "HWIDGEN"
+    "AACT"
+    "KMSSS"
+) do (
+    dir /b "%windir%\Prefetch\%%~p*.pf" >nul 2>&1
+    if !errorlevel! equ 0 (
+        echo   [!!!] Tim thay Prefetch: %%~p
+        set "PF_FOUND=1"
+    )
+)
+
+if "!PF_FOUND!"=="1" (
+    echo        Bang chung da chay cong cu crack.
+    set /a TOOL_FOUND+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Tool:Prefetch-Activator"
+) else (
+    echo   [V] Khong tim thay Prefetch activator.
+)
+echo.
+
+:: --- C8: Kiem tra Registry Startup entries ---
+echo   --- Kiem tra Registry Startup entries ---
+
+set "STARTUP_FOUND=0"
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" 2>nul | findstr /i /c:"KMS" /c:"AutoKMS" /c:"vlmcsd" /c:"Activation" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Tim thay startup entry KMS trong HKLM\Run!
+    set "STARTUP_FOUND=1"
+)
+reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" 2>nul | findstr /i /c:"KMS" /c:"AutoKMS" /c:"vlmcsd" /c:"Activation" >nul 2>&1
+if !errorlevel! equ 0 (
+    echo   [!!!] Tim thay startup entry KMS trong HKCU\Run!
+    set "STARTUP_FOUND=1"
+)
+
+if "!STARTUP_FOUND!"=="1" (
+    echo        Crack tool dang ky chay khi khoi dong.
+    set /a TOOL_FOUND+=1
+    set "CRACK_DETAILS=!CRACK_DETAILS! Tool:Startup-Registry"
+) else (
+    echo   [V] Khong tim thay startup entry crack.
 )
 echo.
 
@@ -753,15 +1103,15 @@ if defined OFF_KMS_HOST (
     echo ----------------------------------------------------------
     echo WINDOWS LICENSE INFO:
     echo ----------------------------------------------------------
-    cscript //nologo %windir%\system32\slmgr.vbs /dli 2^>^&1
+    if exist "%WIN_TMP%" type "%WIN_TMP%"
     echo.
-    cscript //nologo %windir%\system32\slmgr.vbs /xpr 2^>^&1
+    if exist "%WIN_XPR%" type "%WIN_XPR%"
     echo.
     echo ----------------------------------------------------------
     echo OFFICE LICENSE INFO:
     echo ----------------------------------------------------------
-    if defined target (
-        cscript //nologo "!target!\ospp.vbs" /dstatus 2^>^&1
+    if exist "%OFF_TMP%" (
+        type "%OFF_TMP%"
     ) else (
         echo Khong tim thay Office.
     )
@@ -784,7 +1134,7 @@ set "HTA_FILE=%temp%\license_result.hta"
 >> "!HTA_FILE!" echo   SCROLL="no"
 >> "!HTA_FILE!" echo   SINGLEINSTANCE="yes"
 >> "!HTA_FILE!" echo   SYSMENU="yes"
->> "!HTA_FILE!" echo /^>
+>> "!HTA_FILE!" echo ^>
 >> "!HTA_FILE!" echo ^<style^>
 >> "!HTA_FILE!" echo body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:22px 28px;background:#f0f2f5;color:#333}
 >> "!HTA_FILE!" echo .hdr{text-align:center;margin-bottom:18px}
@@ -862,5 +1212,10 @@ start "" mshta "!HTA_FILE!"
 
 :: Doi 2 giay roi dong console
 timeout /t 2 /nobreak >nul
-exit /b
 
+:: Don dep file tam
+del "%WIN_TMP%" 2>nul
+del "%WIN_DLV%" 2>nul
+del "%WIN_XPR%" 2>nul
+del "%OFF_TMP%" 2>nul
+exit /b
